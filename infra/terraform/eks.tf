@@ -5,13 +5,21 @@ module "eks" {
   name               = "${var.project}-eks"
   kubernetes_version = var.kubernetes_version
 
-  # API endpoint: public but limited to your IP range, and IAM sign-in is still required.
+  # API endpoint: public but limited to admin_cidrs, and IAM sign-in is still required.
   endpoint_public_access       = true
   endpoint_private_access      = true
   endpoint_public_access_cidrs = var.admin_cidrs
 
   # Whoever runs terraform apply becomes cluster admin (your AWS sign-in).
   enable_cluster_creator_admin_permissions = true
+
+  # Pods get AWS permissions through EKS Pod Identity, so no IRSA OIDC provider is needed.
+  enable_irsa = false
+
+  # Control-plane logs to CloudWatch: who did what (audit) and who signed in (authenticator).
+  # Kept 7 days to keep the cost down.
+  enabled_log_types                      = ["audit", "authenticator"]
+  cloudwatch_log_group_retention_in_days = 7
 
   vpc_id     = module.vpc.vpc_id
   subnet_ids = module.vpc.private_subnets
@@ -51,7 +59,7 @@ module "eks" {
   }
 }
 
-# IAM role for the EBS CSI driver, used through EKS Pod Identity.
+# Trust policy shared by every role a pod uses through EKS Pod Identity.
 data "aws_iam_policy_document" "pod_identity_trust" {
   statement {
     actions = ["sts:AssumeRole", "sts:TagSession"]
@@ -62,6 +70,7 @@ data "aws_iam_policy_document" "pod_identity_trust" {
   }
 }
 
+# EBS CSI driver: creates and attaches EBS volumes for PersistentVolumeClaims.
 resource "aws_iam_role" "ebs_csi" {
   name               = "${var.project}-ebs-csi"
   assume_role_policy = data.aws_iam_policy_document.pod_identity_trust.json
@@ -70,4 +79,21 @@ resource "aws_iam_role" "ebs_csi" {
 resource "aws_iam_role_policy_attachment" "ebs_csi" {
   role       = aws_iam_role.ebs_csi.name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"
+}
+
+# AWS Load Balancer Controller: turns our Ingress into an Application Load Balancer.
+module "aws_lb_controller_pod_identity" {
+  source  = "terraform-aws-modules/eks-pod-identity/aws"
+  version = ">= 2.11, < 3.0"
+
+  name                            = "${var.project}-aws-lbc"
+  attach_aws_lb_controller_policy = true
+
+  associations = {
+    this = {
+      cluster_name    = module.eks.cluster_name
+      namespace       = "kube-system"
+      service_account = "aws-load-balancer-controller"
+    }
+  }
 }
