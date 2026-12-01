@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     # "fake" returns a canned analysis, so the app runs with no AWS account.
     # "bedrock" calls Amazon Bedrock.
     llm_mode: Literal["fake", "bedrock"] = "fake"
-    aws_region: str = "us-east-1"
+    aws_region: str = "ap-southeast-2"
     bedrock_model_id: str | None = None
     bedrock_timeout_seconds: int = Field(default=30, ge=1, le=120)
     bedrock_max_tokens: int = Field(default=800, ge=100, le=4000)

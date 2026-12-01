@@ -23,8 +23,14 @@ services:
     image: ticketlens-api:local
     environment:
       TICKETLENS_APP_ENV: local
-      TICKETLENS_LLM_MODE: fake
+      TICKETLENS_LLM_MODE: ${TICKETLENS_LLM_MODE:-fake}
+      TICKETLENS_AWS_REGION: ${TICKETLENS_AWS_REGION:-ap-southeast-2}
+      TICKETLENS_BEDROCK_MODEL_ID: ${TICKETLENS_BEDROCK_MODEL_ID:-global.amazon.nova-2-lite-v1:0}
       TICKETLENS_DATABASE_URL: mysql+asyncmy://ticketlens:${MYSQL_PASSWORD:-ticketlens-local}@mysql:3306/ticketlens?charset=utf8mb4
+      # Short-lived credentials passed from your shell (see the README). On EKS the pod's IAM role is used instead.
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
     ports:
       - "8000:8000"
     depends_on:
