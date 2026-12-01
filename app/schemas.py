@@ -50,10 +50,16 @@ class TicketAnalysis(BaseModel):
     suggested_response: str = Field(min_length=10, max_length=4000)
 
 
-class TicketOut(TicketAnalysis):
-    """What the API returns for an analysed ticket."""
+class TicketOut(BaseModel):
+    """A stored ticket. The analysis fields stay empty until the analysis succeeds."""
     ticket_id: str
-    status: Literal["ANALYZED", "FAILED"]
-    model_id: str
-    latency_ms: int
+    status: Literal["RECEIVED", "ANALYZED", "FAILED"]
+    subject: str
+    channel: str
+    category: Category | None = None
+    priority: Priority | None = None
+    summary: str | None = None
+    suggested_response: str | None = None
+    model_id: str | None = None
+    latency_ms: int | None = None
     created_at: datetime

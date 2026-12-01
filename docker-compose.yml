@@ -1,0 +1,35 @@
+# Local stack: MySQL + the API. Passwords here are for local use only.
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ticketlens
+      MYSQL_USER: ticketlens
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-ticketlens-local}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root-local}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  api:
+    build: .
+    image: ticketlens-api:local
+    environment:
+      TICKETLENS_APP_ENV: local
+      TICKETLENS_LLM_MODE: fake
+      TICKETLENS_DATABASE_URL: mysql+asyncmy://ticketlens:${MYSQL_PASSWORD:-ticketlens-local}@mysql:3306/ticketlens?charset=utf8mb4
+    ports:
+      - "8000:8000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+volumes:
+  mysql-data:
