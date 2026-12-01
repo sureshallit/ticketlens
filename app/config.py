@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     database_url: str | None = None
 
     @model_validator(mode="after")
-    def bedrock_needs_a_model(self) -> "Settings":
+    def bedrock_needs_a_model(self) -> Settings:
         if self.llm_mode == "bedrock" and not self.bedrock_model_id:
             raise ValueError("TICKETLENS_BEDROCK_MODEL_ID is required when TICKETLENS_LLM_MODE=bedrock")
         return self

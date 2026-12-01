@@ -1,13 +1,13 @@
 """Request and response shapes. Pydantic validates both what callers send
 and what the LLM returns, so a bad model answer never reaches the caller."""
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 
-class Category(str, Enum):
+class Category(StrEnum):
     BILLING = "Billing"
     TECHNICAL = "Technical"
     ACCOUNT = "Account"
@@ -16,7 +16,7 @@ class Category(str, Enum):
     GENERAL = "General"
 
 
-class Priority(str, Enum):
+class Priority(StrEnum):
     LOW = "Low"
     MEDIUM = "Medium"
     HIGH = "High"
