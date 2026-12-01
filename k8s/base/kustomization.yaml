@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ticketlens
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: ticketlens
+resources:
+  - namespace.yaml
+  - serviceaccount.yaml
+  - mysql.yaml
+  - api.yaml
+  - pdb.yaml
+  - networkpolicy.yaml
+# Generated with a hash suffix, so changing a value rolls the pods automatically.
+configMapGenerator:
+  - name: ticketlens-config
+    literals:
+      - TICKETLENS_APP_ENV=dev
+      - TICKETLENS_LOG_LEVEL=INFO
+      - TICKETLENS_LLM_MODE=bedrock
+      - TICKETLENS_AWS_REGION=ap-southeast-2
+      - TICKETLENS_BEDROCK_MODEL_ID=global.amazon.nova-2-lite-v1:0

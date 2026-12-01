@@ -1,0 +1,29 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ticketlens            # also applies to what this overlay generates (the Secret)
+resources:
+  - ../../base
+images:
+  - name: ticketlens-api
+    newTag: local
+configMapGenerator:
+  - name: ticketlens-config
+    behavior: merge
+    literals:
+      - TICKETLENS_APP_ENV=local
+      - TICKETLENS_LLM_MODE=fake      # no AWS credentials in the local cluster
+# Throwaway local values only. On EKS this Secret comes from AWS Secrets Manager.
+secretGenerator:
+  - name: ticketlens-db
+    literals:
+      - MYSQL_ROOT_PASSWORD=root-local
+      - MYSQL_PASSWORD=ticketlens-local
+      - TICKETLENS_DATABASE_URL=mysql+asyncmy://ticketlens:ticketlens-local@mysql:3306/ticketlens?charset=utf8mb4
+patches:
+  - target:
+      kind: Deployment
+      name: ticketlens-api
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1

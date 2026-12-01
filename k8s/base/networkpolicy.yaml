@@ -1,0 +1,40 @@
+# Deny all incoming traffic in the namespace, then allow only what is needed.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+---
+# The API accepts HTTP on 8000 (from the load balancer / ingress).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-api-http
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ticketlens-api
+  policyTypes: ["Ingress"]
+  ingress:
+    - ports:
+        - port: 8000
+---
+# MySQL accepts connections only from the API pods.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-mysql-from-api
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: mysql
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ticketlens-api
+      ports:
+        - port: 3306

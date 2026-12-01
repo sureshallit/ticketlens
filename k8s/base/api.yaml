@@ -1,0 +1,92 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ticketlens-api
+  labels:
+    app.kubernetes.io/name: ticketlens-api
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ticketlens-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ticketlens-api
+    spec:
+      serviceAccountName: ticketlens-api
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: ticketlens-api
+      containers:
+        - name: api
+          image: ticketlens-api
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: ticketlens-config
+          env:
+            # Only the one key the API needs from the Secret, not the MySQL root password.
+            - name: TICKETLENS_DATABASE_URL
+              valueFrom: { secretKeyRef: { name: ticketlens-db, key: TICKETLENS_DATABASE_URL } }
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            failureThreshold: 2
+          resources:
+            requests: { cpu: 100m, memory: 192Mi }
+            limits: { memory: 384Mi }
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]   # let the load balancer stop sending traffic before shutdown
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ticketlens-api
+  labels:
+    app.kubernetes.io/name: ticketlens-api
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: ticketlens-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
