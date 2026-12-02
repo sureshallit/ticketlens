@@ -65,7 +65,7 @@ resource "aws_eks_access_entry" "github_deploy" {
 
 resource "aws_eks_access_policy_association" "github_deploy" {
   cluster_name  = module.eks.cluster_name
-  principal_arn = aws_iam_role.github_deploy.arn
+  principal_arn = aws_eks_access_entry.github_deploy.principal_arn # waits for the entry
   policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
   access_scope {
     type = "cluster"

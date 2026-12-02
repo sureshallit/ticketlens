@@ -23,7 +23,7 @@ variable "admin_cidrs" {
 variable "node_instance_types" {
   description = "EC2 instance types for the worker nodes."
   type        = list(string)
-  default     = ["t3.medium"]
+  default     = ["t3.small"]
 }
 
 variable "node_capacity_type" {

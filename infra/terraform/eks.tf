@@ -16,6 +16,8 @@ module "eks" {
   # Pods get AWS permissions through EKS Pod Identity, so no IRSA OIDC provider is needed.
   enable_irsa = false
 
+  kms_key_deletion_window_in_days = 7 # shortest wait before AWS deletes the key after destroy
+
   # Control-plane logs to CloudWatch: who did what (audit) and who signed in (authenticator).
   # Kept 7 days to keep the cost down.
   enabled_log_types                      = ["audit", "authenticator"]
