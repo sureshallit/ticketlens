@@ -43,6 +43,18 @@ variable "github_repository" {
   default     = "sureshallit/ticketlens"
 }
 
+variable "github_owner_id" {
+  description = "Numeric ID of the repository owner (gh api users/<owner> --jq .id)."
+  type        = string
+  default     = "288221381"
+}
+
+variable "github_repository_id" {
+  description = "Numeric ID of the repository (gh api repos/<owner>/<name> --jq .id)."
+  type        = string
+  default     = "1479068704"
+}
+
 variable "bedrock_model_id" {
   description = "Bedrock inference profile the app calls."
   type        = string

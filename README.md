@@ -123,7 +123,8 @@ k8s/base/                 Deployment, Service, StatefulSet, PDB, NetworkPolicies
 k8s/overlays/local/       Docker Desktop Kubernetes (fake analyser)
 k8s/overlays/eks/         EKS: ECR image, gp3 volume, Network Load Balancer, Secret script
 infra/terraform/          VPC, EKS, ECR, IAM (app, LB controller, EBS CSI, GitHub OIDC), monitoring
-.github/workflows/        CI/CD pipeline
+security/grype/           Grype scan of the deployed image, with analysis, and a script to re-run it
+.github/workflows/        CI/CD pipeline (.github/actions/grype-scan: the image scan step)
 ```
 
 ---
@@ -227,8 +228,8 @@ that may use the API: every request calls Bedrock, which costs money.
 
 | Trigger | Jobs |
 |---|---|
-| Pull request | **test**: ruff, pytest, render both Kustomize overlays, `terraform fmt` + `validate` → **build-image**: the Docker image builds |
-| Push to `main` | **test** → **deploy**: OIDC sign-in, build, push to ECR as `<commit>`, show the ECR scan, `kubectl apply -k`, wait for the rollout, smoke test `/readyz` from inside a pod, **automatic `rollout undo`** if anything fails |
+| Pull request | **test**: ruff, pytest, render both Kustomize overlays, `terraform fmt` + `validate` → **build-image**: the Docker image builds and is scanned with **Grype** |
+| Push to `main` | **test** → **deploy**: OIDC sign-in, build, push to ECR as `<commit>`, **Grype** scan and the ECR scan, `kubectl apply -k`, wait for the rollout, smoke test `/readyz` from inside a pod, **automatic `rollout undo`** if anything fails |
 
 - **No AWS keys in GitHub.** The job requests a GitHub OIDC token; IAM role `ticketlens-github-deploy` trusts
   only `repo:sureshallit/ticketlens:ref:refs/heads/main`. That role can push to this one ECR repository and
@@ -247,7 +248,7 @@ that may use the API: every request calls Bedrock, which costs money.
 | **Network** | Nodes and pods in private subnets; NLB admits listed source IPs only; Kubernetes NetworkPolicies (enforced by the VPC CNI): default deny, API on 8000 only, MySQL only from API pods |
 | **Cluster API** | IAM sign-in plus an EKS access entry required. Production: private endpoint, deploys from inside the VPC |
 | **Secrets** | MySQL passwords generated in the cluster, never in git. Kubernetes Secrets encrypted with a KMS key. Production: AWS Secrets Manager + External Secrets Operator, or RDS-managed passwords |
-| **Containers** | Non-root (UID 10001), read-only root file system, all Linux capabilities dropped, no privilege escalation, seccomp `RuntimeDefault`. Images scanned on push to ECR |
+| **Containers** | Non-root (UID 10001), read-only root file system, all Linux capabilities dropped, no privilege escalation, seccomp `RuntimeDefault`. Every image scanned with **Grype** in the pipeline (job summary, Security tab) and by ECR on push. Results and analysis of the deployed image: [`security/grype/`](security/grype/README.md) |
 | **Data** | EBS volume and ECR encrypted at rest. The customer's email is never sent to the LLM |
 | **LLM** | Prompt-injection guard (ticket text is data), output validated against fixed labels, input length capped |
 | **Audit** | EKS control-plane `audit` and `authenticator` logs in CloudWatch (7 days) |

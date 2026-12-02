@@ -1,0 +1,43 @@
+# Scans a container image with Grype and reports the result. It never fails the build: findings are
+# reported (job summary, Security tab, artifact) and reviewed, not used as a gate yet.
+name: grype-scan
+description: Scan an image with Grype; summary, SARIF to code scanning, reports as an artifact
+inputs:
+  image:
+    description: Image to scan (local Docker image or registry reference)
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Install Grype
+      id: grype
+      uses: anchore/scan-action/download-grype@v6
+
+    - name: Scan
+      shell: bash
+      env:
+        GRYPE: ${{ steps.grype.outputs.cmd }}
+        IMAGE: ${{ inputs.image }}
+      run: |
+        mkdir -p grype-report
+        "$GRYPE" "$IMAGE" \
+          -o table=grype-report/grype.txt \
+          -o json=grype-report/grype.json \
+          -o sarif=grype-report/grype.sarif
+        python3 "$GITHUB_ACTION_PATH/summary.py" grype-report/grype.json >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Upload to GitHub code scanning
+      if: always()
+      uses: github/codeql-action/upload-sarif@v4
+      continue-on-error: true      # code scanning needs a public repository or GitHub Advanced Security
+      with:
+        sarif_file: grype-report/grype.sarif
+        category: grype
+
+    - name: Keep the reports
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: grype-report
+        path: grype-report/
+        retention-days: 30

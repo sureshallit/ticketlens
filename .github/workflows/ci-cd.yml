@@ -1,6 +1,7 @@
 # CI on every pull request and push; CD to EKS on every push to main.
 #
-#   test  ->  build-image (PRs: build only)  ->  deploy (main only: push to ECR, roll out, smoke test)
+#   test  ->  build-image (PRs: build + Grype scan)
+#         ->  deploy (main: build, push to ECR, Grype scan, roll out, smoke test)
 #
 # AWS access uses GitHub's OIDC token: no AWS keys are stored in GitHub. The role
 # (Terraform: infra/terraform/github.tf) trusts only this repository's main branch.
@@ -52,13 +53,20 @@ jobs:
           terraform validate
 
   build-image:
-    # On a pull request: prove the image builds. The deploy job builds the image it pushes.
+    # On a pull request: prove the image builds and scan it. The deploy job builds the image it pushes.
     if: github.event_name == 'pull_request'
     needs: test
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write     # upload the scan to GitHub code scanning
     steps:
       - uses: actions/checkout@v5
       - run: docker build --platform linux/amd64 -t ticketlens-api:pr .
+      - name: Vulnerability scan (Grype)
+        uses: ./.github/actions/grype-scan
+        with:
+          image: ticketlens-api:pr
 
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -70,6 +78,7 @@ jobs:
     permissions:
       contents: read
       id-token: write            # lets the job ask GitHub for the OIDC token AWS trusts
+      security-events: write     # upload the Grype scan to GitHub code scanning
     steps:
       - uses: actions/checkout@v5
 
@@ -102,6 +111,11 @@ jobs:
             --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             -t "$IMAGE" .
           docker push "$IMAGE"
+
+      - name: Vulnerability scan (Grype)
+        uses: ./.github/actions/grype-scan
+        with:
+          image: ${{ steps.image.outputs.image }}
 
       - name: Vulnerability scan results (ECR scan on push)
         run: |

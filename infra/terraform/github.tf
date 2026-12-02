@@ -1,4 +1,10 @@
 # GitHub Actions proves who it is with a short-lived OIDC token; AWS trusts it for one repo and branch.
+locals {
+  github_owner        = split("/", var.github_repository)[0]
+  github_repo         = split("/", var.github_repository)[1]
+  github_oidc_subject = "repo:${local.github_owner}@${var.github_owner_id}/${local.github_repo}@${var.github_repository_id}:ref:refs/heads/main"
+}
+
 resource "aws_iam_openid_connect_provider" "github" {
   url            = "https://token.actions.githubusercontent.com"
   client_id_list = ["sts.amazonaws.com"]
@@ -19,7 +25,10 @@ data "aws_iam_policy_document" "github_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:ref:refs/heads/main"]
+      # GitHub's subject names the owner and repository with their numeric IDs, e.g.
+      # repo:sureshallit@288221381/ticketlens@1479068704:ref:refs/heads/main. The IDs never
+      # change, so a deleted repository re-created under the same name is NOT trusted.
+      values = [local.github_oidc_subject]
     }
   }
 }
