@@ -67,3 +67,9 @@ def test_unknown_ticket_is_404():
 def test_invalid_ticket_is_rejected():
     r = client.post("/tickets", json={"subject": "Hi", "description": "short"})
     assert r.status_code == 422
+
+
+def test_root_opens_the_docs():
+    r = client.get("/", follow_redirects=False)
+    assert r.status_code == 307
+    assert r.headers["location"] == "/docs"

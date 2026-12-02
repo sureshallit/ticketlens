@@ -73,7 +73,10 @@ Read the customer support ticket inside <ticket> tags and return ONLY a JSON obj
 - "category": one of "Billing", "Technical", "Account", "Bug", "Feature Request", "General"
 - "priority": one of "Low", "Medium", "High", "Urgent"
 - "summary": one sentence (at most 40 words) describing the customer's problem
-- "suggested_response": a short, polite reply (at most 120 words) a support agent could send
+- "suggested_response": a short, polite reply (at most 120 words) a support agent could send.
+  It must fit this customer's situation: acknowledge their specific problem and give one practical
+  next step. Never ask the customer to do something their problem prevents (for example, do not tell
+  someone who cannot log in to stay logged in).
 
 Priority guide: Urgent = outage, data loss, security issue or production blocked.
 High = the customer cannot use a paid feature, or was charged wrongly.
@@ -113,7 +116,7 @@ class BedrockAnalyzer:
         self.max_chars = settings.max_ticket_chars
         self.max_tokens = settings.bedrock_max_tokens
         # Credentials come from the standard AWS chain: env vars locally,
-        # the pod's IAM role (IRSA) on EKS. Nothing is hard-coded.
+        # the pod's IAM role (EKS Pod Identity) on EKS. Nothing is hard-coded.
         self.client = boto3.client(
             "bedrock-runtime",
             region_name=settings.aws_region,

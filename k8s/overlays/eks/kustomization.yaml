@@ -1,0 +1,44 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ticketlens
+resources:
+  - ../../base
+  - storageclass.yaml
+images:
+  - name: ticketlens-api
+    newName: 940702769351.dkr.ecr.ap-southeast-2.amazonaws.com/ticketlens-api
+    newTag: 47cb3e3          # the pipeline sets this to the commit it built
+# The base already runs Bedrock mode in ap-southeast-2. The pod gets AWS credentials
+# from EKS Pod Identity (Terraform: aws_eks_pod_identity_association.api), so there
+# are no access keys anywhere.
+#
+# The Secret ticketlens-db is not in git. It is created once per cluster:
+#   k8s/overlays/eks/create-db-secret.sh
+patches:
+  # MySQL data on an encrypted gp3 EBS volume.
+  - target: { kind: StatefulSet, name: mysql }
+    patch: |-
+      - op: add
+        path: /spec/volumeClaimTemplates/0/spec/storageClassName
+        value: gp3
+  # Public entry point: a Network Load Balancer created by the AWS Load Balancer
+  # Controller, sending traffic straight to the pod IPs.
+  - target: { kind: Service, name: ticketlens-api }
+    patch: |-
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: ticketlens-api
+        annotations:
+          service.beta.kubernetes.io/aws-load-balancer-type: external
+          service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+          service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: ip
+          service.beta.kubernetes.io/aws-load-balancer-healthcheck-protocol: http
+          service.beta.kubernetes.io/aws-load-balancer-healthcheck-path: /readyz
+          service.beta.kubernetes.io/aws-load-balancer-healthcheck-port: traffic-port
+      spec:
+        type: LoadBalancer
+        # Only these addresses may reach the API: every request can call Bedrock,
+        # which costs money. Widen it for a demo audience, never to 0.0.0.0/0.
+        loadBalancerSourceRanges:
+          - 182.69.13.149/32

@@ -1,6 +1,10 @@
 """Where tickets are kept. MemoryStore when no database is configured,
 SqlStore (MySQL via SQLAlchemy + asyncmy) when TICKETLENS_DATABASE_URL is set.
 The API only knows the TicketStore interface."""
+import asyncio
+import logging
+import time
+from collections.abc import Awaitable, Callable
 from typing import Protocol
 
 from sqlalchemy import text
@@ -136,6 +140,31 @@ class SqlStore:
         async with self.sessions() as session:
             row = await session.get(TicketRow, ticket_id)
             return to_out(row) if row else None
+
+
+async def init_with_retry(
+    store: TicketStore,
+    timeout_seconds: float,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> int:
+    """Run store.init(), retrying with a growing pause (1, 2, 4, 5, 5... s) until it works
+    or timeout_seconds have passed. Returns the number of attempts it took."""
+    log = logging.getLogger("ticketlens.store")
+    deadline = time.monotonic() + timeout_seconds
+    attempt = 0
+    while True:
+        attempt += 1
+        try:
+            await store.init()
+            return attempt
+        except Exception as err:
+            if time.monotonic() >= deadline:
+                log.error("storage still unreachable after %d attempts, giving up", attempt)
+                raise
+            pause = min(2 ** (attempt - 1), 5)
+            log.warning("storage not reachable yet (attempt %d, %s); retrying in %ds",
+                        attempt, type(err).__name__, pause)
+            await sleep(pause)
 
 
 def build_store(database_url: str | None) -> TicketStore:

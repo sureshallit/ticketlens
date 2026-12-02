@@ -30,3 +30,11 @@ output "aws_lb_controller_role_arn" {
 output "vpc_id" {
   value = module.vpc.vpc_id
 }
+
+output "dashboard_url" {
+  value = "https://${var.region}.console.aws.amazon.com/cloudwatch/home?region=${var.region}#dashboards/dashboard/${aws_cloudwatch_dashboard.main.dashboard_name}"
+}
+
+output "alerts_topic_arn" {
+  value = aws_sns_topic.alerts.arn
+}

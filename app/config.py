@@ -32,6 +32,10 @@ class Settings(BaseSettings):
 
     # Empty means "do not store tickets" (useful before RDS exists).
     database_url: str | None = None
+    # At start-up, keep retrying the database this long before giving up. MySQL often
+    # starts after the API (a new cluster, a restarted pod), and the API should wait
+    # for it instead of crashing and restarting.
+    db_startup_timeout_seconds: int = Field(default=90, ge=0, le=600)
 
     @model_validator(mode="after")
     def bedrock_needs_a_model(self) -> Settings:

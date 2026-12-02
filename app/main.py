@@ -6,11 +6,12 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi.responses import RedirectResponse
 
 from app.config import get_settings
 from app.llm import Analyzer, build_analyzer
 from app.schemas import TicketIn, TicketOut
-from app.store import TicketStore, build_store
+from app.store import TicketStore, build_store, init_with_retry
 
 settings = get_settings()
 logging.basicConfig(level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -22,15 +23,16 @@ _store = build_store(settings.database_url)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    await _store.init()
-    log.info("started llm_mode=%s storage=%s", settings.llm_mode, type(_store).__name__)
+    attempts = await init_with_retry(_store, settings.db_startup_timeout_seconds)
+    log.info("started llm_mode=%s storage=%s storage_attempts=%d",
+             settings.llm_mode, type(_store).__name__, attempts)
     yield
     await _store.close()
 
 
 app = FastAPI(
     title="TicketLens",
-    version="0.2.0",
+    version="0.3.0",
     lifespan=lifespan,
     docs_url="/docs" if settings.docs_enabled else None,
     redoc_url=None,
@@ -44,6 +46,14 @@ def get_analyzer() -> Analyzer:
 
 def get_store() -> TicketStore:
     return _store
+
+
+@app.get("/", include_in_schema=False, response_model=None)
+def root() -> RedirectResponse | dict:
+    """The bare URL opens the interactive API docs where they are enabled."""
+    if settings.docs_enabled:
+        return RedirectResponse("/docs")
+    return {"service": "ticketlens"}
 
 
 @app.get("/healthz", tags=["ops"])

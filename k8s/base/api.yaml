@@ -47,9 +47,11 @@ spec:
             - name: TICKETLENS_DATABASE_URL
               valueFrom: { secretKeyRef: { name: ticketlens-db, key: TICKETLENS_DATABASE_URL } }
           startupProbe:
+            # The app waits up to 90 s for MySQL at start-up (TICKETLENS_DB_STARTUP_TIMEOUT_SECONDS),
+            # so allow 120 s before Kubernetes gives up on the container.
             httpGet: { path: /healthz, port: http }
             periodSeconds: 2
-            failureThreshold: 30
+            failureThreshold: 60
           livenessProbe:
             httpGet: { path: /healthz, port: http }
             periodSeconds: 10

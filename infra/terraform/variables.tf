@@ -16,7 +16,7 @@ variable "kubernetes_version" {
 }
 
 variable "admin_cidrs" {
-  description = "IP ranges allowed to reach the EKS API endpoint (your own public IP as x.x.x.x/32)."
+  description = "IP ranges allowed to reach the EKS API endpoint. Your IP as x.x.x.x/32, or 0.0.0.0/0 for GitHub-hosted runners (IAM sign-in is still required)."
   type        = list(string)
 }
 
@@ -47,4 +47,10 @@ variable "bedrock_model_id" {
   description = "Bedrock inference profile the app calls."
   type        = string
   default     = "global.amazon.nova-2-lite-v1:0"
+}
+
+variable "alarm_email" {
+  description = "Email address that receives CloudWatch alarms (confirm the subscription email). Empty: no email."
+  type        = string
+  default     = ""
 }

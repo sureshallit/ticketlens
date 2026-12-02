@@ -5,7 +5,10 @@ module "eks" {
   name               = "${var.project}-eks"
   kubernetes_version = var.kubernetes_version
 
-  # API endpoint: public but limited to admin_cidrs, and IAM sign-in is still required.
+  # API endpoint: public, limited to admin_cidrs, and every caller must still sign in with
+  # IAM and have an EKS access entry. GitHub-hosted runners use changing addresses, so the
+  # CI/CD pipeline needs admin_cidrs = ["0.0.0.0/0"]; in production the endpoint would be
+  # private and the deploy would run inside the VPC (self-hosted runner or CodeBuild).
   endpoint_public_access       = true
   endpoint_private_access      = true
   endpoint_public_access_cidrs = var.admin_cidrs
@@ -37,6 +40,11 @@ module "eks" {
     }
     coredns    = {}
     kube-proxy = {}
+    # Resource usage for kubectl top (and a Horizontal Pod Autoscaler later).
+    # One replica: the t3.small nodes have few pod slots.
+    metrics-server = {
+      configuration_values = jsonencode({ replicas = 1 })
+    }
     aws-ebs-csi-driver = {
       # Lets MySQL's PersistentVolumeClaim create an EBS volume.
       pod_identity_association = [{
