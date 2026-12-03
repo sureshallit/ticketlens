@@ -1,0 +1,52 @@
+# The API alone, with NO database and NO persistent volume: tickets are kept in the pod's
+# memory (MemoryStore) and are lost when the pod restarts. For a quick look at the API on any
+# cluster; use the local or eks overlay to keep tickets.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ticketlens
+resources:
+  - ../../base
+images:
+  - name: ticketlens-api
+    newTag: local
+configMapGenerator:
+  - name: ticketlens-config
+    behavior: merge
+    literals:
+      - TICKETLENS_APP_ENV=local
+      - TICKETLENS_LLM_MODE=fake      # no AWS credentials needed
+patches:
+  # No MySQL: drop its StatefulSet (and so its volume claim), Service and network policy.
+  - target: { kind: StatefulSet, name: mysql }
+    patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata: { name: mysql }
+  - target: { kind: Service, name: mysql }
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata: { name: mysql }
+  - target: { kind: NetworkPolicy, name: allow-mysql-from-api }
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata: { name: allow-mysql-from-api }
+  # One pod only: with in-memory storage, each pod would hold different tickets.
+  # The PodDisruptionBudget (min 1 available) would then block node drains, so drop it too.
+  - target: { kind: PodDisruptionBudget, name: ticketlens-api }
+    patch: |-
+      $patch: delete
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata: { name: ticketlens-api }
+  - target: { kind: Deployment, name: ticketlens-api }
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+      - op: remove                    # no TICKETLENS_DATABASE_URL, so the app uses MemoryStore
+        path: /spec/template/spec/containers/0/env

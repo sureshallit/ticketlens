@@ -41,6 +41,7 @@ jobs:
       - name: Kubernetes manifests render
         run: |
           kubectl kustomize k8s/overlays/local > /dev/null
+          kubectl kustomize k8s/overlays/local-nodb > /dev/null
           kubectl kustomize k8s/overlays/eks > /dev/null
       - uses: hashicorp/setup-terraform@v3
         with:
@@ -69,7 +70,9 @@ jobs:
           image: ticketlens-api:pr
 
   deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    # Runs only while the AWS environment exists: set the repository variable DEPLOY_TO_EKS=true
+    # (Settings → Secrets and variables → Actions → Variables). Otherwise the job is skipped.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DEPLOY_TO_EKS == 'true'
     needs: test
     runs-on: ubuntu-24.04
     concurrency:
