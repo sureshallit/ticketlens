@@ -41,4 +41,4 @@ patches:
         # Only these addresses may reach the API: every request can call Bedrock,
         # which costs money. Widen it for a demo audience, never to 0.0.0.0/0.
         loadBalancerSourceRanges:
-          - 182.69.13.149/32
+          - 49.43.221.109/32
